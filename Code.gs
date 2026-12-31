@@ -1,9 +1,13 @@
 const PROPS = PropertiesService.getScriptProperties();
-const TG_TOKEN = PROPS.getProperty('TG_BOT_TOKEN');
-const ALLOWED_CHAT_ID = PROPS.getProperty('TG_CHAT_ID');
-const GEMINI_KEY = PROPS.getProperty('GEMINI_API_KEY');
-const GH_TOKEN = PROPS.getProperty('GH_TOKEN');
-const GH_REPO = PROPS.getProperty('Crebizer/menu') || 'Crebizer/menu';
+const TG_TOKEN = (PROPS.getProperty('TG_BOT_TOKEN') || '').trim();
+const ALLOWED_CHAT_ID = (PROPS.getProperty('TG_CHAT_ID') || '').trim();
+const GEMINI_KEY = (PROPS.getProperty('GEMINI_API_KEY') || '').trim();
+const GH_TOKEN = (PROPS.getProperty('GH_TOKEN') || '').trim();
+const GH_REPO = (PROPS.getProperty('GH_REPO') || 'Crebizer/menu').trim();
+
+const TG_HOST = 'https://' + 'api.' + 'telegram.org';
+const GEMINI_HOST = 'https://' + 'generativelanguage.' + 'googleapis.com';
+const GH_HOST = 'https://' + 'api.' + 'github.com';
 
 function doPost(e) {
   const update = JSON.parse(e.postData.contents);
@@ -55,9 +59,9 @@ function doPost(e) {
 }
 
 function runGeminiOcrFromTelegramFile(fileId) {
-  const fileInfo = JSON.parse(UrlFetchApp.fetch(`https://telegram.org{TG_TOKEN}/getFile?file_id=${fileId}`).getContentText());
+  const fileInfo = JSON.parse(UrlFetchApp.fetch(`${TG_HOST}/bot${TG_TOKEN}/getFile?file_id=${fileId}`).getContentText());
   const filePath = fileInfo.result.file_path;
-  const imgBlob = UrlFetchApp.fetch(`https://telegram.org{TG_TOKEN}/${filePath}`).getBlob();
+  const imgBlob = UrlFetchApp.fetch(`${TG_HOST}/file/bot${TG_TOKEN}/${filePath}`).getBlob();
   const b64 = Utilities.base64Encode(imgBlob.getBytes());
 
   const prompt = "이 이미지는 신풍고시식당의 오늘 식단표입니다. 사진 속 점심, 저녁 메뉴 이름만 정확하게 텍스트로 추출해서 반드시 아래 형식 그대로만 출력하세요. 다른 설명은 쓰지 마세요.\n\n[점심]\n메뉴1\n메뉴2\n...\n\n[저녁]\n메뉴1\n메뉴2\n...";
@@ -71,7 +75,7 @@ function runGeminiOcrFromTelegramFile(fileId) {
   };
 
   const res = JSON.parse(UrlFetchApp.fetch(
-    `https://googleapis.com{GEMINI_KEY}`,
+    `${GEMINI_HOST}/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`,
     { method: 'post', contentType: 'application/json', payload: JSON.stringify(payload) }
   ).getContentText());
 
@@ -89,7 +93,7 @@ function parseMenuText(text) {
 }
 
 function updateGitHubJson(dateStr, restId, menuObj) {
-  const apiUrl = `https://github.com{Crebizer/menu}/contents/data/${dateStr}.json`;
+  const apiUrl = `${GH_HOST}/repos/${GH_REPO}/contents/data/${dateStr}.json`;
   const headers = { Authorization: `token ${GH_TOKEN}`, Accept: 'application/vnd.github.v3+json' };
 
   let currentData = {};
@@ -126,25 +130,25 @@ function getTodayKST() {
 function sendTelegram(chatId, text, replyMarkup) {
   const payload = { chat_id: chatId, text: text };
   if (replyMarkup) payload.reply_markup = replyMarkup;
-  UrlFetchApp.fetch(`https://telegram.org{TG_TOKEN}/sendMessage`, {
+  UrlFetchApp.fetch(`${TG_HOST}/bot${TG_TOKEN}/sendMessage`, {
     method: 'post', contentType: 'application/json', payload: JSON.stringify(payload)
   });
 }
 
 function answerCallback(callbackId, text) {
-  UrlFetchApp.fetch(`https://telegram.org{TG_TOKEN}/answerCallbackQuery`, {
+  UrlFetchApp.fetch(`${TG_HOST}/bot${TG_TOKEN}/answerCallbackQuery`, {
     method: 'post', contentType: 'application/json', payload: JSON.stringify({ callback_query_id: callbackId, text })
   });
 }
 
 function editMessage(chatId, messageId, text) {
-  UrlFetchApp.fetch(`https://telegram.org{TG_TOKEN}/editMessageText`, {
+  UrlFetchApp.fetch(`${TG_HOST}/bot${TG_TOKEN}/editMessageText`, {
     method: 'post', contentType: 'application/json', payload: JSON.stringify({ chat_id: chatId, message_id: messageId, text })
   });
 }
 
 function setWebhook() {
   const webAppUrl = "여기에_배포된_Apps_Script_웹앱_URL_입력";
-  const res = UrlFetchApp.fetch(`https://telegram.org{TG_TOKEN}/setWebhook?url=${webAppUrl}`);
+  const res = UrlFetchApp.fetch(`${TG_HOST}/bot${TG_TOKEN}/setWebhook?url=${webAppUrl}`);
   Logger.log(res.getContentText());
 }
