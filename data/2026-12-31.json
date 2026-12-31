@@ -1,0 +1,18 @@
+{
+  "maeil": {
+    "type": "image",
+    "images": [
+      "https://k.kakaocdn.net/dn/ctcW4E/dJMcacF0xt2/WdO5Q8wXMyiFywzNvMbQjK/img_l.jpg",
+      "https://k.kakaocdn.net/dn/bMHwzs/dJMcajykh5u/ua2OTuiJZByNTRncsUJL30/img_l.jpg"
+    ],
+    "updated_at": "15:02"
+  },
+  "foodwell": {
+    "type": "image",
+    "images": [
+      "https://k.kakaocdn.net/dn/cFkFQu/dJMcabtmjMW/hFQkKB4f0bEElwjdciK6A1/img_l.jpg",
+      "https://k.kakaocdn.net/dn/uXFvA/dJMcaifaAhv/k7YWh5RUqUkTjxksrEGuuK/img_l.jpg"
+    ],
+    "updated_at": "15:02"
+  }
+}
