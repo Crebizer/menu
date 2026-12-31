@@ -12,9 +12,10 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
 TG_BOT_TOKEN = os.environ["TG_BOT_TOKEN"].strip()
 TG_CHAT_ID = os.environ["TG_CHAT_ID"].strip()
 
+KAKAO_BASE = "https://" + "pf." + "https://kakao.com"
 CHANNELS = {
-    "maeil": {"name": "매일식당", "url": "https://" + "https://kakao.com"},
-    "foodwell": {"name": "푸드웰고시식당", "url": "https://" + "https://kakao.com"},
+    "maeil": {"name": "매일식당", "url": KAKAO_BASE + "_xchEJs"},
+    "foodwell": {"name": "푸드웰고시식당", "url": KAKAO_BASE + "_lxilAb"},
 }
 
 def extract_post_images(data, urls=None):
@@ -77,14 +78,15 @@ def ocr_with_gemini(image_urls, restaurant_name):
         b64 = base64.b64encode(img_bytes).decode("utf-8")
         parts.append({"inline_data": {"mime_type": "image/jpeg", "data": b64}})
 
-    base_gemini = "https://" + "https://googleapis.com"
-    api_url = f"{base_gemini}?key={GEMINI_API_KEY}"
+    gemini_host = "generativelanguage." + "googleapis.com"
+    api_url = f"https://{gemini_host}/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
     res = requests.post(api_url, json={"contents": [{"parts": parts}]}).json()
     return res["candidates"][0]["content"]["parts"][0]["text"].strip()
 
 def send_telegram_review(rest_id, rest_name, ocr_text, img_urls):
-    tg_base = "https://" + f"api.telegram.org/bot{TG_BOT_TOKEN}"
-    
+    tg_host = "api." + "telegram.org"
+    tg_base = f"https://{tg_host}/bot{TG_BOT_TOKEN}"
+
     media = [{"type": "photo", "media": u} for u in img_urls]
     requests.post(f"{tg_base}/sendMediaGroup", json={
         "chat_id": TG_CHAT_ID,
