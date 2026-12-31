@@ -8,13 +8,13 @@ from playwright.sync_api import sync_playwright
 KST = timezone(timedelta(hours=9))
 TODAY_STR = datetime.now(KST).strftime("%Y-%m-%d")
 
-GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
-TG_BOT_TOKEN = os.environ["TG_BOT_TOKEN"]
-TG_CHAT_ID = os.environ["TG_CHAT_ID"]
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
+TG_BOT_TOKEN = os.environ["TG_BOT_TOKEN"].strip()
+TG_CHAT_ID = os.environ["TG_CHAT_ID"].strip()
 
 CHANNELS = {
-    "maeil": {"name": "매일식당", "url": "https://kakao.com"},
-    "foodwell": {"name": "푸드웰고시식당", "url": "https://kakao.com"},
+    "maeil": {"name": "매일식당", "url": "https://" + "https://kakao.com"},
+    "foodwell": {"name": "푸드웰고시식당", "url": "https://" + "https://kakao.com"},
 }
 
 def extract_post_images(data, urls=None):
@@ -77,13 +77,16 @@ def ocr_with_gemini(image_urls, restaurant_name):
         b64 = base64.b64encode(img_bytes).decode("utf-8")
         parts.append({"inline_data": {"mime_type": "image/jpeg", "data": b64}})
 
-    api_url = f"https://googleapis.com{GEMINI_API_KEY}"
+    base_gemini = "https://" + "https://googleapis.com"
+    api_url = f"{base_gemini}?key={GEMINI_API_KEY}"
     res = requests.post(api_url, json={"contents": [{"parts": parts}]}).json()
     return res["candidates"][0]["content"]["parts"][0]["text"].strip()
 
 def send_telegram_review(rest_id, rest_name, ocr_text, img_urls):
+    tg_base = "https://" + f"api.telegram.org/bot{TG_BOT_TOKEN}"
+    
     media = [{"type": "photo", "media": u} for u in img_urls]
-    requests.post(f"https://telegram.org{TG_BOT_TOKEN}/sendMediaGroup", json={
+    requests.post(f"{tg_base}/sendMediaGroup", json={
         "chat_id": TG_CHAT_ID,
         "media": media
     })
@@ -94,7 +97,7 @@ def send_telegram_review(rest_id, rest_name, ocr_text, img_urls):
             {"text": "✅ 그대로 게시", "callback_data": f"publish:{rest_id}:{TODAY_STR}"}
         ]]
     }
-    requests.post(f"https://telegram.org{TG_BOT_TOKEN}/sendMessage", json={
+    requests.post(f"{tg_base}/sendMessage", json={
         "chat_id": TG_CHAT_ID,
         "text": msg_text,
         "reply_markup": reply_markup
