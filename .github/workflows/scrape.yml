@@ -28,5 +28,5 @@ jobs:
         run: |
           git config user.name "MenuBot"
           git config user.email "menubot@example.com"
-          git add data/*.json
+          git add data/
           git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update daily menus" && git push)
