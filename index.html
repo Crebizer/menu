@@ -27,7 +27,8 @@
     .dinner { background: #e0e7ff; color: #4338ca; }
     .allday { background: #dcfce7; color: #15803d; }
     .menu-list { font-size: 0.95rem; line-height: 1.6; white-space: pre-line; color: #334155; background: #f8fafc; padding: 12px; border-radius: 8px; min-height: 84px; }
-    .menu-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; cursor: zoom-in; }
+    .menu-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; cursor: zoom-in; margin-bottom: 12px; }
+    .menu-img:last-child { margin-bottom: 0; }
     .empty { color: #94a3b8; font-style: italic; font-size: 0.9rem; padding: 24px 0; text-align: center; background: #f8fafc; border-radius: 8px; }
   </style>
 </head>
@@ -72,14 +73,6 @@
       loadMenu(nextStr);
     }
 
-    function renderMealContent(content, isImage) {
-      if (!content) return '<div class="empty">메뉴 대기 중...</div>';
-      if (isImage) {
-        return `<img class="menu-img" src="${content}" alt="식단표" onclick="window.open('${content}', '_blank')">`;
-      }
-      return `<div class="menu-list">${content}</div>`;
-    }
-
     async function loadMenu(dateStr) {
       const grid = document.getElementById('menuGrid');
       let data = {};
@@ -90,10 +83,21 @@
 
       grid.innerHTML = RESTAURANTS.map(r => {
         const info = data[r.id] || {};
-        const isImage = info.type === 'image' || (info.lunch && info.lunch.startsWith('http'));
         const timeText = info.updated_at ? `${info.updated_at} 게시` : '';
 
-        if (isImage && info.lunch && !info.dinner) {
+        // 1. 이미지 기반 식당 (첨부된 이미지 배열 전부 표시)
+        let imgList = [];
+        if (Array.isArray(info.images) && info.images.length > 0) {
+          imgList = info.images;
+        } else if (info.type === 'image' || (info.lunch && info.lunch.startsWith('http'))) {
+          if (info.lunch) imgList.push(info.lunch);
+          if (info.dinner) imgList.push(info.dinner);
+        }
+
+        if (imgList.length > 0) {
+          const imgsHtml = imgList.map(url =>
+            `<img class="menu-img" src="${url}" alt="식단 및 안내" onclick="window.open('${url}', '_blank')">`
+          ).join('');
           return `
             <section class="card">
               <div class="card-header">
@@ -101,12 +105,15 @@
                 <span class="updated-time">${timeText}</span>
               </div>
               <div class="meal-section">
-                <span class="meal-badge allday">📅 오늘의 식단표</span>
-                ${renderMealContent(info.lunch, true)}
+                ${imgsHtml}
               </div>
             </section>
           `;
         }
+
+        // 2. 텍스트 기반 식당 (신풍고시식당 등)
+        const lunchHtml = info.lunch ? `<div class="menu-list">${info.lunch}</div>` : '<div class="empty">메뉴 대기 중...</div>';
+        const dinnerHtml = info.dinner ? `<div class="menu-list">${info.dinner}</div>` : '<div class="empty">메뉴 대기 중...</div>';
 
         return `
           <section class="card">
@@ -116,11 +123,11 @@
             </div>
             <div class="meal-section">
               <span class="meal-badge lunch">☀️ 점심</span>
-              ${renderMealContent(info.lunch, isImage)}
+              ${lunchHtml}
             </div>
             <div class="meal-section">
               <span class="meal-badge dinner">🌙 저녁</span>
-              ${renderMealContent(info.dinner, isImage)}
+              ${dinnerHtml}
             </div>
           </section>
         `;
