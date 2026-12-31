@@ -8,12 +8,15 @@ NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 NOW_TIME = NOW_KST.strftime("%H:%M")
 
-M, D = NOW_KST.month, NOW_KST.day
+Y, M, D = NOW_KST.year, NOW_KST.month, NOW_KST.day
 TODAY_DATE_PATTERNS = [
+    f"{Y}. {M}. {D}", f"{Y}.{M}.{D}",
+    f"{Y}. {M:02d}. {D:02d}", f"{Y}.{M:02d}.{D:02d}",
     f"{M}월 {D}일", f"{M}월{D}일",
     f"{M}/{D}", f"{M:02d}/{D:02d}",
     f"{M}.{D}", f"{M:02d}.{D:02d}",
-    f"{M}. {D}", f"{M:02d}. {D:02d}"
+    f"{M}. {D}", f"{M:02d}. {D:02d}",
+    "방금", "분 전", "시간 전"
 ]
 
 KAKAO_HOST = "pf." + "kakao" + ".com"
@@ -31,6 +34,11 @@ def extract_post_info(post_obj):
     if not isinstance(post_obj, dict):
         return "", []
     text = str(post_obj.get("contents") or post_obj.get("title") or "")
+    ts = post_obj.get("published_at") or post_obj.get("created_at")
+    if isinstance(ts, (int, float)) and ts > 1000000000:
+        dt = datetime.fromtimestamp(ts / 1000.0 if ts > 1e11 else ts, KST)
+        if dt.strftime("%Y-%m-%d") == TODAY_STR:
+            text += f" {TODAY_STR} {Y}. {M}. {D}"
     urls = []
     for m in post_obj.get("media", []):
         if isinstance(m, dict):
@@ -117,9 +125,9 @@ def fetch_channel_images(page, name, url):
             }
 
             let cardText = '';
-            document.querySelectorAll('div, p, span, strong').forEach(el => {
+            document.querySelectorAll('div, p, span, strong, time').forEach(el => {
                 const r = el.getBoundingClientRect();
-                if (r.top > 250 && r.top < firstTop + 250) {
+                if (r.top > 240 && r.top < firstTop + 350) {
                     cardText += ' ' + (el.innerText || '');
                 }
             });
@@ -131,13 +139,12 @@ def fetch_channel_images(page, name, url):
     except Exception as e:
         print(f"[{name}] DOM 탐색 예외: {e}")
 
-    print(f"[{name}] 추출텍스트샘플: {post_text[:80]} | 이미지수: {len(captured_urls)}")
+    print(f"[{name}] 추출텍스트샘플: {post_text[:100]} | 이미지수: {len(captured_urls)}")
 
     if not has_today_date_in_text(post_text):
-        print(f"[{name}] 오늘 날짜({M}월 {D}일 / {M}/{D})가 본문 텍스트에 없어 건너뜁니다.")
+        print(f"[{name}] 오늘 날짜({Y}. {M}. {D})가 없어 건너뜁니다.")
         return []
 
-    # 첨부된 사진 전부 반환 (자르지 않음)
     return captured_urls
 
 def main():
