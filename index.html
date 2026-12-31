@@ -7,7 +7,7 @@
   <style>
     :root { --bg: #f4f6f9; --card: #ffffff; --primary: #2563eb; --text: #1e293b; --muted: #64748b; --border: #e2e8f0; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 960px; margin: 0 auto; }
+    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 1024px; margin: 0 auto; }
     header { text-align: center; margin-bottom: 20px; }
     h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 12px; color: #0f172a; }
     .date-nav { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--card); padding: 10px 16px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
@@ -15,18 +15,19 @@
     .date-nav button:active { opacity: 0.7; }
     .date-nav input[type="date"] { border: 1px solid var(--border); padding: 7px 10px; border-radius: 8px; font-size: 1rem; font-weight: 600; color: var(--text); background: #fff; }
     .today-btn { background: var(--primary) !important; color: #fff !important; font-size: 0.85rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
     .card { background: var(--card); border-radius: 14px; padding: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); border: 1px solid var(--border); }
     .card-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 14px; }
     .restaurant-name { font-size: 1.15rem; font-weight: 700; color: #0f172a; }
     .updated-time { font-size: 0.75rem; color: var(--muted); }
-    .meal-section { margin-bottom: 14px; }
+    .meal-section { margin-bottom: 16px; }
     .meal-section:last-child { margin-bottom: 0; }
-    .meal-badge { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; margin-bottom: 6px; }
+    .meal-badge { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; margin-bottom: 8px; }
     .lunch { background: #fef3c7; color: #b45309; }
     .dinner { background: #e0e7ff; color: #4338ca; }
-    .menu-list { font-size: 0.95rem; line-height: 1.6; white-space: pre-line; color: #334155; background: #f8fafc; padding: 10px 12px; border-radius: 8px; min-height: 84px; }
-    .empty { color: #94a3b8; font-style: italic; }
+    .menu-list { font-size: 0.95rem; line-height: 1.6; white-space: pre-line; color: #334155; background: #f8fafc; padding: 12px; border-radius: 8px; min-height: 84px; }
+    .menu-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; cursor: zoom-in; }
+    .empty { color: #94a3b8; font-style: italic; font-size: 0.9rem; padding: 24px 0; text-align: center; background: #f8fafc; border-radius: 8px; }
   </style>
 </head>
 <body>
@@ -70,6 +71,14 @@
       loadMenu(nextStr);
     }
 
+    function renderMealContent(content, isImage) {
+      if (!content) return '<div class="empty">메뉴 대기 중...</div>';
+      if (isImage) {
+        return `<img class="menu-img" src="${content}" alt="식단표" onclick="window.open('${content}', '_blank')">`;
+      }
+      return `<div class="menu-list">${content}</div>`;
+    }
+
     async function loadMenu(dateStr) {
       const grid = document.getElementById('menuGrid');
       let data = {};
@@ -80,8 +89,7 @@
 
       grid.innerHTML = RESTAURANTS.map(r => {
         const info = data[r.id] || {};
-        const lunchText = info.lunch ? info.lunch : '<span class="empty">메뉴 대기 중...</span>';
-        const dinnerText = info.dinner ? info.dinner : '<span class="empty">메뉴 대기 중...</span>';
+        const isImage = info.type === 'image' || (info.lunch && info.lunch.startsWith('http'));
         const timeText = info.updated_at ? `${info.updated_at} 게시` : '';
 
         return `
@@ -92,11 +100,11 @@
             </div>
             <div class="meal-section">
               <span class="meal-badge lunch">☀️ 점심</span>
-              <div class="menu-list">${lunchText}</div>
+              ${renderMealContent(info.lunch, isImage)}
             </div>
             <div class="meal-section">
               <span class="meal-badge dinner">🌙 저녁</span>
-              <div class="menu-list">${dinnerText}</div>
+              ${renderMealContent(info.dinner, isImage)}
             </div>
           </section>
         `;
