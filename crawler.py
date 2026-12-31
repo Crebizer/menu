@@ -8,8 +8,10 @@ NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 NOW_TIME = NOW_KST.strftime("%H:%M")
 
-M, D = NOW_KST.month, NOW_KST.day
+Y, M, D = NOW_KST.year, NOW_KST.month, NOW_KST.day
 TODAY_KEYWORDS = [
+    f"{Y}. {M}. {D}", f"{Y}.{M}.{D}",
+    f"{Y}. {M:02d}. {D:02d}", f"{Y}.{M:02d}.{D:02d}",
     f"{M}월 {D}일", f"{M}월{D}일",
     f"{M}/{D}", f"{M:02d}/{D:02d}",
     f"{M}.{D}", f"{M:02d}.{D:02d}",
@@ -48,7 +50,7 @@ def find_first_post_data(obj):
                         if isinstance(u, str) and "http" in u:
                             urls.append("https:" + u if u.startswith("//") else u)
                 if urls:
-                    return (is_created_today or is_today_post(content_text)), urls
+                    return (is_created_today or is_today_post(content_text)), urls, content_text[:100]
         for v in obj.values():
             res = find_first_post_data(v)
             if res[1]:
@@ -58,22 +60,23 @@ def find_first_post_data(obj):
             res = find_first_post_data(item)
             if res[1]:
                 return res
-    return False, []
+    return False, [], ""
 
 def fetch_channel_images(page, name, url):
     is_today = False
     captured_urls = []
+    debug_text = ""
 
     def handle_response(response):
-        nonlocal is_today, captured_urls
+        nonlocal is_today, captured_urls, debug_text
         if captured_urls:
             return
         try:
             ctype = response.headers.get("content-type", "")
             if "json" in ctype and response.status == 200:
-                valid_today, urls = find_first_post_data(response.json())
+                valid_today, urls, txt = find_first_post_data(response.json())
                 if urls:
-                    is_today, captured_urls = valid_today, urls
+                    is_today, captured_urls, debug_text = valid_today, urls, txt
         except Exception:
             pass
 
@@ -109,20 +112,17 @@ def fetch_channel_images(page, name, url):
             const firstPostTop = candidates[0].top;
             const samePost = candidates.filter(c => Math.abs(c.top - firstPostTop) < 150).map(c => c.src);
             
-            let postText = '';
-            document.querySelectorAll('div, p, span').forEach(el => {
-                const r = el.getBoundingClientRect();
-                if (r.top > 320 && r.top < firstPostTop + 300) {
-                    postText += ' ' + (el.innerText || '');
-                }
-            });
-            return { text: postText, urls: [...new Set(samePost)] };
+            // 첫 번째 게시글 카드 전체 영역의 텍스트 추출
+            const bodyText = document.body.innerText || '';
+            return { text: bodyText.slice(0, 1500), urls: [...new Set(samePost)] };
         }""")
         is_today = is_today_post(dom_res["text"])
         captured_urls = dom_res["urls"]
+        debug_text = dom_res["text"].replace("\n", " ")[:120]
+
+    print(f"[{name}] 오늘여부={is_today}, 추출URL수={len(captured_urls)}, 텍스트샘플={debug_text}")
 
     if not is_today:
-        print(f"[{name}] 오늘({TODAY_STR}) 게시물이 아직 확인되지 않아 대기합니다.")
         return []
 
     return captured_urls[:2]
@@ -171,6 +171,7 @@ def main():
     if updated:
         with open(data_path, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, ensure_ascii=False, indent=2)
+        print(f"저장 완료: {data_path}")
 
 if __name__ == "__main__":
     main()
