@@ -1,14 +1,14 @@
 {
   "maeil": {
     "type": "image",
-    "lunch": "https://img1.kakaocdn.net/thumb/C100x100.mplusfriend/?fname=https%3A%2F%2Fk.kakaocdn.net%2Fdn%2FekMDsz%2Fbtrapr1ANkd%2F6ktKIx3IqgeeWeKJD1lPq0%2Fimg_xl.jpg",
-    "dinner": "https://k.kakaocdn.net/dn/ekMDsz/btrapr1ANkd/6ktKIx3IqgeeWeKJD1lPq0/img_xl.jpg",
-    "updated_at": "14:08"
+    "lunch": "https://k.kakaocdn.net/dn/ctcW4E/dJMcacF0xt2/WdO5Q8wXMyiFywzNvMbQjK/img_l.jpg",
+    "dinner": "https://k.kakaocdn.net/dn/bMHwzs/dJMcajykh5u/ua2OTuiJZByNTRncsUJL30/img_l.jpg",
+    "updated_at": "14:14"
   },
   "foodwell": {
     "type": "image",
-    "lunch": "https://img1.kakaocdn.net/thumb/C100x100.mplusfriend/?fname=https%3A%2F%2Fk.kakaocdn.net%2Fdn%2Fcvmg8F%2FbtrhdCiaLDz%2F3yZJdCmAF1p8SLIzKHR8R0%2Fimg_xl.jpg",
-    "dinner": "https://k.kakaocdn.net/dn/cvmg8F/btrhdCiaLDz/3yZJdCmAF1p8SLIzKHR8R0/img_xl.jpg",
-    "updated_at": "14:08"
+    "lunch": "https://k.kakaocdn.net/dn/cFkFQu/dJMcabtmjMW/hFQkKB4f0bEElwjdciK6A1/img_l.jpg",
+    "dinner": "https://k.kakaocdn.net/dn/uXFvA/dJMcaifaAhv/k7YWh5RUqUkTjxksrEGuuK/img_l.jpg",
+    "updated_at": "14:14"
   }
 }
