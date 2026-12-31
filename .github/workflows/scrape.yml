@@ -21,15 +21,11 @@ jobs:
       - run: |
           pip install -r requirements.txt
           playwright install chromium
-      - name: Run Crawler & OCR
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+      - name: Run Crawler
         run: python crawler.py
-      - name: Commit state
+      - name: Commit menu data
         run: |
           git config user.name "MenuBot"
-          git config user.email "bot@https://github.com"
-          git add data/.sent_state.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update sent state" && git push)
+          git config user.email "menubot@example.com"
+          git add data/*.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update daily menus" && git push)
