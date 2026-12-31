@@ -8,57 +8,73 @@ NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 NOW_TIME = NOW_KST.strftime("%H:%M")
 
+M, D = NOW_KST.month, NOW_KST.day
+# 게시글 텍스트에 적히는 오늘 날짜 표기 패턴
+TODAY_DATE_PATTERNS = [
+    f"{M}월 {D}일", f"{M}월{D}일",
+    f"{M}/{D}", f"{M:02d}/{D:02d}",
+    f"{M}.{D}", f"{M:02d}.{D:02d}",
+    f"{M}. {D}", f"{M:02d}. {D:02d}"
+]
+
 KAKAO_HOST = "pf." + "kakao" + ".com"
 CHANNELS = {
     "maeil": {"name": "매일식당", "url": "https://" + KAKAO_HOST + "/_xchEJs/posts"},
     "foodwell": {"name": "푸드웰고시식당", "url": "https://" + KAKAO_HOST + "/_lxilAb/posts"},
 }
 
-def extract_urls_from_post(post_obj):
-    urls = []
+def has_today_date_in_text(text):
+    if not text:
+        return False
+    return any(p in text for p in TODAY_DATE_PATTERNS)
+
+def extract_post_info(post_obj):
     if not isinstance(post_obj, dict):
-        return urls
+        return "", []
+    text = str(post_obj.get("contents") or post_obj.get("title") or "")
+    urls = []
     for m in post_obj.get("media", []):
         if isinstance(m, dict):
             u = m.get("large_url") or m.get("origin_url") or m.get("url") or m.get("thumbnail_url")
             if isinstance(u, str) and "http" in u:
                 urls.append("https:" + u if u.startswith("//") else u)
-    return urls
+    return text, urls
 
-def find_first_post_images(obj):
+def find_latest_non_pinned_post(obj):
     if isinstance(obj, dict):
         if "items" in obj and isinstance(obj["items"], list) and len(obj["items"]) > 0:
-            urls = extract_urls_from_post(obj["items"][0])
-            if urls:
-                return urls
-        if "media" in obj and isinstance(obj["media"], list):
-            urls = extract_urls_from_post(obj)
-            if urls:
-                return urls
+            # 고정글(pinned)을 제외한 일반 최신 게시글 우선 확인
+            for item in obj["items"]:
+                if isinstance(item, dict) and not item.get("pinned", False):
+                    txt, urls = extract_post_info(item)
+                    if urls or txt:
+                        return txt, urls
+            return extract_post_info(obj["items"][0])
         for v in obj.values():
-            res = find_first_post_images(v)
-            if res:
+            res = find_latest_non_pinned_post(v)
+            if res[0] or res[1]:
                 return res
     elif isinstance(obj, list):
         for item in obj:
-            res = find_first_post_images(item)
-            if res:
+            res = find_latest_non_pinned_post(item)
+            if res[0] or res[1]:
                 return res
-    return []
+    return "", []
 
 def fetch_channel_images(page, name, url):
+    post_text = ""
     captured_urls = []
 
     def handle_response(response):
-        nonlocal captured_urls
+        nonlocal post_text, captured_urls
         if captured_urls:
             return
         try:
             ctype = response.headers.get("content-type", "")
             if "json" in ctype and response.status == 200:
-                urls = find_first_post_images(response.json())
+                txt, urls = find_latest_non_pinned_post(response.json())
                 if urls:
-                    captured_urls = urls
+                    post_text, captured_urls = txt, urls
         except Exception:
             pass
 
@@ -71,38 +87,56 @@ def fetch_channel_images(page, name, url):
     page.wait_for_timeout(3000)
     page.remove_listener("response", handle_response)
 
-    if not captured_urls:
-        try:
-            dom_urls = page.evaluate("""() => {
-                const excludeKeywords = ['profile', 'cover', 'qrcode', 'icon', 'logo', 'badge'];
-                const candidates = [];
-                document.querySelectorAll('img, div, span, a, figure').forEach(el => {
-                    const rect = el.getBoundingClientRect();
-                    if (rect.top > 350 && rect.width > 120 && rect.height > 120) {
-                        let src = '';
-                        if (el.tagName === 'IMG') {
-                            src = el.src || '';
-                        } else {
-                            const bg = window.getComputedStyle(el).backgroundImage;
-                            if (bg && bg.startsWith('url(')) {
-                                const match = bg.match(/url\\(["']?(.*?)["']?\\)/);
-                                if (match && match[1]) src = match[1];
-                            }
-                        }
-                        if (src.startsWith('http') && !excludeKeywords.some(k => src.toLowerCase().includes(k))) {
-                            candidates.push({ top: rect.top, src });
+    # DOM에서 화면상 피드 카드의 텍스트와 이미지 함께 추출
+    try:
+        dom_res = page.evaluate("""() => {
+            const excludeKeywords = ['profile', 'cover', 'qrcode', 'icon', 'logo', 'badge'];
+            const candidates = [];
+            document.querySelectorAll('img, div, span, a, figure').forEach(el => {
+                const rect = el.getBoundingClientRect();
+                if (rect.top > 260 && rect.width > 150 && rect.height > 80) {
+                    let src = '';
+                    if (el.tagName === 'IMG') {
+                        src = el.src || '';
+                    } else {
+                        const bg = window.getComputedStyle(el).backgroundImage;
+                        if (bg && bg.startsWith('url(')) {
+                            const match = bg.match(/url\\(["']?(.*?)["']?\\)/);
+                            if (match && match[1]) src = match[1];
                         }
                     }
-                });
-                if (candidates.length === 0) return [];
-                candidates.sort((a, b) => a.top - b.top);
-                return [candidates[0].src];
-            }""")
-            captured_urls = dom_urls
-        except Exception:
-            pass
+                    if (src.startsWith('http') && !excludeKeywords.some(k => src.toLowerCase().includes(k))) {
+                        candidates.push({ top: rect.top, src });
+                    }
+                }
+            });
+            candidates.sort((a, b) => a.top - b.top);
+            const firstSrc = candidates.length > 0 ? [candidates[0].src] : [];
+            const firstTop = candidates.length > 0 ? candidates[0].top : 600;
 
-    # 무조건 가장 최신 게시물 대표 사진 1장만 반환
+            // 첫 번째 게시글 카드 영역의 본문 텍스트 수집
+            let cardText = '';
+            document.querySelectorAll('div, p, span, strong').forEach(el => {
+                const r = el.getBoundingClientRect();
+                if (r.top > 250 && r.top < firstTop + 250) {
+                    cardText += ' ' + (el.innerText || '');
+                }
+            });
+            return { text: cardText, urls: firstSrc };
+        }""")
+        if not captured_urls:
+            captured_urls = dom_res["urls"]
+        post_text = (post_text + " " + dom_res["text"]).strip()
+    except Exception as e:
+        print(f"[{name}] DOM 탐색 예외: {e}")
+
+    print(f"[{name}] 추출텍스트샘플: {post_text[:80]} | 이미지수: {len(captured_urls)}")
+
+    # 게시글 텍스트에 오늘 날짜가 없으면 절대 가져오지 않음
+    if not has_today_date_in_text(post_text):
+        print(f"[{name}] 오늘 날짜({M}월 {D}일 / {M}/{D})가 본문 텍스트에 없어 건너뜁니다.")
+        return []
+
     return captured_urls[:1]
 
 def main():
