@@ -58,7 +58,6 @@ def fetch_channel_images(page, name, url):
             if "json" in ctype and response.status == 200:
                 urls = find_first_post_images(response.json())
                 if urls:
-                    print(f"[{name}] JSON API 추출 성공: {urls}")
                     captured_urls = urls
         except Exception:
             pass
@@ -66,8 +65,8 @@ def fetch_channel_images(page, name, url):
     page.on("response", handle_response)
     try:
         page.goto(url, wait_until="load", timeout=20000)
-    except Exception as e:
-        print(f"[{name}] 이동 알림: {e}")
+    except Exception:
+        pass
 
     page.wait_for_timeout(3000)
     page.remove_listener("response", handle_response)
@@ -97,16 +96,14 @@ def fetch_channel_images(page, name, url):
                 });
                 if (candidates.length === 0) return [];
                 candidates.sort((a, b) => a.top - b.top);
-                const firstPostTop = candidates[0].top;
-                const samePost = candidates.filter(c => Math.abs(c.top - firstPostTop) < 150).map(c => c.src);
-                return [...new Set(samePost)];
+                return [candidates[0].src];
             }""")
-            print(f"[{name}] DOM 추출 결과: {dom_urls}")
             captured_urls = dom_urls
-        except Exception as e:
-            print(f"[{name}] DOM 탐색 예외: {e}")
+        except Exception:
+            pass
 
-    return captured_urls[:2]
+    # 무조건 가장 최신 게시물 대표 사진 1장만 반환
+    return captured_urls[:1]
 
 def main():
     os.makedirs("data", exist_ok=True)
@@ -130,15 +127,7 @@ def main():
                 continue
 
             img_urls = fetch_channel_images(page, info["name"], info["url"])
-            if len(img_urls) >= 2:
-                existing_data[rest_id] = {
-                    "type": "image",
-                    "lunch": img_urls[0],
-                    "dinner": img_urls[1],
-                    "updated_at": NOW_TIME
-                }
-                updated = True
-            elif len(img_urls) == 1:
+            if len(img_urls) >= 1:
                 existing_data[rest_id] = {
                     "type": "image",
                     "lunch": img_urls[0],
@@ -153,8 +142,6 @@ def main():
         with open(data_path, "w", encoding="utf-8") as f:
             json.dump(existing_data, f, ensure_ascii=False, indent=2)
         print(f"저장 완료: {data_path}")
-    else:
-        print("추출된 이미지가 없어 파일을 저장하지 않았습니다.")
 
 if __name__ == "__main__":
     main()
