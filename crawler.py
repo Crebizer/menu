@@ -9,7 +9,6 @@ TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 NOW_TIME = NOW_KST.strftime("%H:%M")
 
 M, D = NOW_KST.month, NOW_KST.day
-# 게시글 텍스트에 적히는 오늘 날짜 표기 패턴
 TODAY_DATE_PATTERNS = [
     f"{M}월 {D}일", f"{M}월{D}일",
     f"{M}/{D}", f"{M:02d}/{D:02d}",
@@ -43,7 +42,6 @@ def extract_post_info(post_obj):
 def find_latest_non_pinned_post(obj):
     if isinstance(obj, dict):
         if "items" in obj and isinstance(obj["items"], list) and len(obj["items"]) > 0:
-            # 고정글(pinned)을 제외한 일반 최신 게시글 우선 확인
             for item in obj["items"]:
                 if isinstance(item, dict) and not item.get("pinned", False):
                     txt, urls = extract_post_info(item)
@@ -87,7 +85,6 @@ def fetch_channel_images(page, name, url):
     page.wait_for_timeout(3000)
     page.remove_listener("response", handle_response)
 
-    # DOM에서 화면상 피드 카드의 텍스트와 이미지 함께 추출
     try:
         dom_res = page.evaluate("""() => {
             const excludeKeywords = ['profile', 'cover', 'qrcode', 'icon', 'logo', 'badge'];
@@ -111,10 +108,14 @@ def fetch_channel_images(page, name, url):
                 }
             });
             candidates.sort((a, b) => a.top - b.top);
-            const firstSrc = candidates.length > 0 ? [candidates[0].src] : [];
+            let samePostUrls = [];
             const firstTop = candidates.length > 0 ? candidates[0].top : 600;
+            if (candidates.length > 0) {
+                samePostUrls = [...new Set(
+                    candidates.filter(c => Math.abs(c.top - firstTop) < 150).map(c => c.src)
+                )];
+            }
 
-            // 첫 번째 게시글 카드 영역의 본문 텍스트 수집
             let cardText = '';
             document.querySelectorAll('div, p, span, strong').forEach(el => {
                 const r = el.getBoundingClientRect();
@@ -122,7 +123,7 @@ def fetch_channel_images(page, name, url):
                     cardText += ' ' + (el.innerText || '');
                 }
             });
-            return { text: cardText, urls: firstSrc };
+            return { text: cardText, urls: samePostUrls };
         }""")
         if not captured_urls:
             captured_urls = dom_res["urls"]
@@ -132,12 +133,12 @@ def fetch_channel_images(page, name, url):
 
     print(f"[{name}] 추출텍스트샘플: {post_text[:80]} | 이미지수: {len(captured_urls)}")
 
-    # 게시글 텍스트에 오늘 날짜가 없으면 절대 가져오지 않음
     if not has_today_date_in_text(post_text):
         print(f"[{name}] 오늘 날짜({M}월 {D}일 / {M}/{D})가 본문 텍스트에 없어 건너뜁니다.")
         return []
 
-    return captured_urls[:1]
+    # 첨부된 사진 전부 반환 (자르지 않음)
+    return captured_urls
 
 def main():
     os.makedirs("data", exist_ok=True)
@@ -147,7 +148,7 @@ def main():
         with open(data_path, "r", encoding="utf-8") as f:
             existing_data = json.load(f)
 
-    if all(rest_id in existing_data and existing_data[rest_id].get("lunch") for rest_id in CHANNELS):
+    if all(rest_id in existing_data and existing_data[rest_id].get("images") for rest_id in CHANNELS):
         print("매일식당과 푸드웰 모두 오늘 메뉴 수집이 완료되어 종료합니다.")
         return
 
@@ -157,15 +158,14 @@ def main():
         page = browser.new_page(viewport={"width": 1280, "height": 1600})
 
         for rest_id, info in CHANNELS.items():
-            if rest_id in existing_data and existing_data[rest_id].get("lunch"):
+            if rest_id in existing_data and existing_data[rest_id].get("images"):
                 continue
 
             img_urls = fetch_channel_images(page, info["name"], info["url"])
             if len(img_urls) >= 1:
                 existing_data[rest_id] = {
                     "type": "image",
-                    "lunch": img_urls[0],
-                    "dinner": "",
+                    "images": img_urls,
                     "updated_at": NOW_TIME
                 }
                 updated = True
