@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from datetime import datetime, timezone, timedelta
 from playwright.sync_api import sync_playwright
@@ -13,60 +14,90 @@ CHANNELS = {
     "foodwell": {"name": "푸드웰고시식당", "url": "https://" + KAKAO_HOST + "/_lxilAb/posts"},
 }
 
-def extract_first_post_images(data):
-    """카카오 채널 posts API 응답에서 가장 첫 번째(최신) 게시물의 본문 사진 2장만 추출"""
-    if isinstance(data, dict):
-        items = data.get("items")
-        if isinstance(items, list) and len(items) > 0:
-            first_post = items[0]
+def find_post_media_in_json(obj):
+    """모든 JSON 응답에서 가장 최신 게시물의 media 이미지 리스트만 추출"""
+    if isinstance(obj, dict):
+        if "media" in obj and isinstance(obj["media"], list) and len(obj["media"]) > 0:
             urls = []
-            for m in first_post.get("media", []):
-                if m.get("type") == "image" or "url" in m:
-                    u = m.get("large_url") or m.get("origin_url") or m.get("url")
-                    if u and "kakaocdn" in u:
+            for m in obj["media"]:
+                if isinstance(m, dict):
+                    u = m.get("large_url") or m.get("origin_url") or m.get("url") or m.get("thumbnail_url")
+                    if isinstance(u, str) and ("cdn" in u or "http" in u):
                         urls.append("https:" + u if u.startswith("//") else u)
             if urls:
                 return urls[:2]
-        for v in data.values():
-            res = extract_first_post_images(v)
+        for v in obj.values():
+            res = find_post_media_in_json(v)
             if res:
                 return res
-    elif isinstance(data, list):
-        for item in data:
-            res = extract_first_post_images(item)
+    elif isinstance(obj, list):
+        for item in obj:
+            res = find_post_media_in_json(item)
             if res:
                 return res
     return []
 
-def fetch_channel_images(page, url):
+def fetch_channel_images(page, name, url):
     captured = []
 
     def handle_response(response):
         nonlocal captured
-        if not captured and "posts" in response.url and response.status == 200:
-            try:
-                if "application/json" in response.headers.get("content-type", ""):
-                    captured = extract_first_post_images(response.json())
-            except Exception:
-                pass
+        if captured:
+            return
+        try:
+            ctype = response.headers.get("content-type", "")
+            if "json" in ctype and response.status == 200:
+                data = response.json()
+                found = find_post_media_in_json(data)
+                if found:
+                    print(f"[{name}] JSON API에서 이미지 추출 성공: {found}")
+                    captured = found
+        except Exception:
+            pass
 
     page.on("response", handle_response)
     page.goto(url, wait_until="networkidle")
     page.wait_for_timeout(3000)
     page.remove_listener("response", handle_response)
 
-    # API 응답으로 못 잡았을 경우: 첫 번째 게시물 카드 내부의 본문 이미지(img_thumb 등)만 탐색
+    # JSON에서 못 잡았을 경우: 상단 프로필(y < 380)을 제외한 피드 영역의 img 및 background-image 추출
     if not captured:
-        # 상단 프로필/배너(header 영역)를 제외한 본문 피드 영역(.wrap_fit_thumb, .item_feed 등)의 이미지 필터링
-        imgs = page.locator("div.area_card img, div.wrap_fit_thumb img, ul.list_post img").all()
-        for img in imgs:
-            src = img.get_attribute("src")
-            if src and "kakaocdn" in src:
-                full_url = "https:" + src if src.startswith("//") else src
-                if full_url not in captured:
-                    captured.append(full_url)
-                if len(captured) >= 2:
-                    break
+        dom_urls = page.evaluate("""() => {
+            const results = [];
+            const excludeKeywords = ['profile', 'cover', 'qrcode', 'icon', 'logo', 'badge'];
+            
+            // 1. 일반 img 태그 검사
+            document.querySelectorAll('img').forEach(el => {
+                const rect = el.getBoundingClientRect();
+                const src = el.src || '';
+                if (rect.top > 380 && rect.width > 120 && src.startsWith('http')) {
+                    if (!excludeKeywords.some(k => src.toLowerCase().includes(k))) {
+                        results.push(src);
+                    }
+                }
+            });
+
+            // 2. CSS background-image 요소 검사 (카카오 채널 피드 썸네일 방식)
+            document.querySelectorAll('div, span, a, figure').forEach(el => {
+                const rect = el.getBoundingClientRect();
+                if (rect.top > 380 && rect.width > 120 && rect.height > 120) {
+                    const bg = window.getComputedStyle(el).backgroundImage;
+                    if (bg && bg.startsWith('url(')) {
+                        const match = bg.match(/url\\(["']?(.*?)["']?\\)/);
+                        if (match && match[1] && match[1].startsWith('http')) {
+                            const src = match[1];
+                            if (!excludeKeywords.some(k => src.toLowerCase().includes(k))) {
+                                results.push(src);
+                            }
+                        }
+                    }
+                }
+            });
+
+            return [...new Set(results)];
+        }""")
+        print(f"[{name}] DOM 탐색 결과: {dom_urls}")
+        captured = dom_urls[:2]
 
     return captured[:2]
 
@@ -81,10 +112,10 @@ def main():
     updated = False
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": 1280, "height": 1600})
 
         for rest_id, info in CHANNELS.items():
-            img_urls = fetch_channel_images(page, info["url"])
+            img_urls = fetch_channel_images(page, info["name"], info["url"])
             if len(img_urls) >= 2:
                 existing_data[rest_id] = {
                     "type": "image",
