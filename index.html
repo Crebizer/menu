@@ -25,6 +25,7 @@
     .meal-badge { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; margin-bottom: 8px; }
     .lunch { background: #fef3c7; color: #b45309; }
     .dinner { background: #e0e7ff; color: #4338ca; }
+    .allday { background: #dcfce7; color: #15803d; }
     .menu-list { font-size: 0.95rem; line-height: 1.6; white-space: pre-line; color: #334155; background: #f8fafc; padding: 12px; border-radius: 8px; min-height: 84px; }
     .menu-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; cursor: zoom-in; }
     .empty { color: #94a3b8; font-style: italic; font-size: 0.9rem; padding: 24px 0; text-align: center; background: #f8fafc; border-radius: 8px; }
@@ -91,6 +92,22 @@
         const info = data[r.id] || {};
         const isImage = info.type === 'image' || (info.lunch && info.lunch.startsWith('http'));
         const timeText = info.updated_at ? `${info.updated_at} 게시` : '';
+
+        // 이미지가 1장만 올라온 경우(점심·저녁 통합 식단표) 하나로 크게 표시
+        if (isImage && info.lunch && !info.dinner) {
+          return `
+            <section class="card">
+              <div class="card-header">
+                <span class="restaurant-name">${r.name}</span>
+                <span class="updated-time">${timeText}</span>
+              </div>
+              <div class="meal-section">
+                <span class="meal-badge allday">📅 오늘의 식단표</span>
+                ${renderMealContent(info.lunch, true)}
+              </div>
+            </section>
+          `;
+        }
 
         return `
           <section class="card">
