@@ -13,6 +13,7 @@ TODAY_KEYWORDS = [
     f"{M}월 {D}일", f"{M}월{D}일",
     f"{M}/{D}", f"{M:02d}/{D:02d}",
     f"{M}.{D}", f"{M:02d}.{D:02d}",
+    f"{M}. {D}", f"{M:02d}. {D:02d}",
     "방금", "분 전", "시간 전"
 ]
 
@@ -28,7 +29,6 @@ def is_today_post(text):
     return any(k in text for k in TODAY_KEYWORDS)
 
 def find_first_post_data(obj):
-    """JSON 응답에서 가장 첫 번째(최신) 게시물의 본문 텍스트, 작성일, media 이미지 추출"""
     if isinstance(obj, dict):
         if "items" in obj and isinstance(obj["items"], list) and len(obj["items"]) > 0:
             first_post = obj["items"][0]
