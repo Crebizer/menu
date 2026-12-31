@@ -58,49 +58,53 @@ def fetch_channel_images(page, name, url):
             if "json" in ctype and response.status == 200:
                 urls = find_first_post_images(response.json())
                 if urls:
-                    print(f"[{name}] JSON API에서 이미지 추출 성공: {urls}")
+                    print(f"[{name}] JSON API 추출 성공: {urls}")
                     captured_urls = urls
         except Exception:
             pass
 
     page.on("response", handle_response)
     try:
-        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        page.goto(url, wait_until="load", timeout=20000)
     except Exception as e:
-        print(f"[{name}] 로딩 알림: {e}")
-    page.wait_for_timeout(4000)
+        print(f"[{name}] 이동 알림: {e}")
+
+    page.wait_for_timeout(3000)
     page.remove_listener("response", handle_response)
 
     if not captured_urls:
-        dom_urls = page.evaluate("""() => {
-            const excludeKeywords = ['profile', 'cover', 'qrcode', 'icon', 'logo', 'badge'];
-            const candidates = [];
-            document.querySelectorAll('img, div, span, a, figure').forEach(el => {
-                const rect = el.getBoundingClientRect();
-                if (rect.top > 350 && rect.width > 120 && rect.height > 120) {
-                    let src = '';
-                    if (el.tagName === 'IMG') {
-                        src = el.src || '';
-                    } else {
-                        const bg = window.getComputedStyle(el).backgroundImage;
-                        if (bg && bg.startsWith('url(')) {
-                            const match = bg.match(/url\\(["']?(.*?)["']?\\)/);
-                            if (match && match[1]) src = match[1];
+        try:
+            dom_urls = page.evaluate("""() => {
+                const excludeKeywords = ['profile', 'cover', 'qrcode', 'icon', 'logo', 'badge'];
+                const candidates = [];
+                document.querySelectorAll('img, div, span, a, figure').forEach(el => {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.top > 350 && rect.width > 120 && rect.height > 120) {
+                        let src = '';
+                        if (el.tagName === 'IMG') {
+                            src = el.src || '';
+                        } else {
+                            const bg = window.getComputedStyle(el).backgroundImage;
+                            if (bg && bg.startsWith('url(')) {
+                                const match = bg.match(/url\\(["']?(.*?)["']?\\)/);
+                                if (match && match[1]) src = match[1];
+                            }
+                        }
+                        if (src.startsWith('http') && !excludeKeywords.some(k => src.toLowerCase().includes(k))) {
+                            candidates.push({ top: rect.top, src });
                         }
                     }
-                    if (src.startsWith('http') && !excludeKeywords.some(k => src.toLowerCase().includes(k))) {
-                        candidates.push({ top: rect.top, src });
-                    }
-                }
-            });
-            if (candidates.length === 0) return [];
-            candidates.sort((a, b) => a.top - b.top);
-            const firstPostTop = candidates[0].top;
-            const samePost = candidates.filter(c => Math.abs(c.top - firstPostTop) < 150).map(c => c.src);
-            return [...new Set(samePost)];
-        }""")
-        print(f"[{name}] DOM에서 이미지 추출: {dom_urls}")
-        captured_urls = dom_urls
+                });
+                if (candidates.length === 0) return [];
+                candidates.sort((a, b) => a.top - b.top);
+                const firstPostTop = candidates[0].top;
+                const samePost = candidates.filter(c => Math.abs(c.top - firstPostTop) < 150).map(c => c.src);
+                return [...new Set(samePost)];
+            }""")
+            print(f"[{name}] DOM 추출 결과: {dom_urls}")
+            captured_urls = dom_urls
+        except Exception as e:
+            print(f"[{name}] DOM 탐색 예외: {e}")
 
     return captured_urls[:2]
 
