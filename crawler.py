@@ -81,8 +81,11 @@ def fetch_channel_images(page, name, url):
             pass
 
     page.on("response", handle_response)
-    page.goto(url, wait_until="networkidle")
-    page.wait_for_timeout(3000)
+    try:
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    except Exception as e:
+        print(f"[{name}] 페이지 로딩 경고(계속 진행): {e}")
+    page.wait_for_timeout(4000)
     page.remove_listener("response", handle_response)
 
     if not captured_urls:
@@ -112,7 +115,6 @@ def fetch_channel_images(page, name, url):
             const firstPostTop = candidates[0].top;
             const samePost = candidates.filter(c => Math.abs(c.top - firstPostTop) < 150).map(c => c.src);
             
-            // 첫 번째 게시글 카드 전체 영역의 텍스트 추출
             const bodyText = document.body.innerText || '';
             return { text: bodyText.slice(0, 1500), urls: [...new Set(samePost)] };
         }""")
