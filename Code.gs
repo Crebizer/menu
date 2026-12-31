@@ -5,9 +5,9 @@ const GEMINI_KEY = (PROPS.getProperty('GEMINI_API_KEY') || '').trim();
 const GH_TOKEN = (PROPS.getProperty('GH_TOKEN') || '').trim();
 const GH_REPO = (PROPS.getProperty('GH_REPO') || 'Crebizer/menu').trim();
 
-const TG_HOST = 'https://' + 'api.' + 'telegram.org';
-const GEMINI_HOST = 'https://' + 'generativelanguage.' + 'googleapis.com';
-const GH_HOST = 'https://' + 'api.' + 'github.com';
+const TG_HOST = 'https://' + 'api.' + 'telegram' + '.org';
+const GEMINI_HOST = 'https://' + 'generativelanguage.' + 'googleapis' + '.com';
+const GH_HOST = 'https://' + 'api.' + 'github' + '.com';
 
 function doPost(e) {
   const update = JSON.parse(e.postData.contents);
@@ -34,13 +34,9 @@ function doPost(e) {
     const dateMatch = origText.match(/\((\d{4}-\d{2}-\d{2})\)/);
     const dateStr = dateMatch ? dateMatch[1] : getTodayKST();
 
-    let restId = 'sinpung';
-    if (origText.includes('[매일식당]')) restId = 'maeil';
-    else if (origText.includes('[푸드웰고시식당]')) restId = 'foodwell';
-
     const parsed = parseMenuText(msg.text);
-    updateGitHubJson(dateStr, restId, parsed);
-    sendTelegram(msg.chat.id, `✅ [${restId}] 수정된 내용으로 ${dateStr} 웹페이지에 게시 완료!`);
+    updateGitHubJson(dateStr, 'sinpung', parsed);
+    sendTelegram(msg.chat.id, `✅ [신풍고시식당] 수정된 내용으로 ${dateStr} 웹페이지에 게시 완료!`);
     return;
   }
 
@@ -86,6 +82,7 @@ function parseMenuText(text) {
   const lunchMatch = text.match(/\[점심\]([\s\S]*?)(?=\[저녁\]|$)/);
   const dinnerMatch = text.match(/\[저녁\]([\s\S]*?)(?=\n\n✅|$)/);
   return {
+    type: 'text',
     lunch: lunchMatch ? lunchMatch[1].trim() : '',
     dinner: dinnerMatch ? dinnerMatch[1].trim() : '',
     updated_at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH:mm')
