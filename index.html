@@ -93,7 +93,6 @@
         const isImage = info.type === 'image' || (info.lunch && info.lunch.startsWith('http'));
         const timeText = info.updated_at ? `${info.updated_at} 게시` : '';
 
-        // 이미지가 1장만 올라온 경우(점심·저녁 통합 식단표) 하나로 크게 표시
         if (isImage && info.lunch && !info.dinner) {
           return `
             <section class="card">
