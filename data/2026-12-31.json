@@ -1,0 +1,14 @@
+{
+  "maeil": {
+    "type": "image",
+    "lunch": "https://k.kakaocdn.net/dn/ctcW4E/dJMcacF0xt2/WdO5Q8wXMyiFywzNvMbQjK/img_l.jpg",
+    "dinner": "",
+    "updated_at": "14:44"
+  },
+  "foodwell": {
+    "type": "image",
+    "lunch": "https://k.kakaocdn.net/dn/cFkFQu/dJMcabtmjMW/hFQkKB4f0bEElwjdciK6A1/img_l.jpg",
+    "dinner": "",
+    "updated_at": "14:44"
+  }
+}
