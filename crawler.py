@@ -33,12 +33,22 @@ def has_today_date_in_text(text):
 def extract_post_info(post_obj):
     if not isinstance(post_obj, dict):
         return "", []
-    text = str(post_obj.get("contents") or post_obj.get("title") or "")
-    ts = post_obj.get("published_at") or post_obj.get("created_at")
-    if isinstance(ts, (int, float)) and ts > 1000000000:
-        dt = datetime.fromtimestamp(ts / 1000.0 if ts > 1e11 else ts, KST)
-        if dt.strftime("%Y-%m-%d") == TODAY_STR:
-            text += f" {TODAY_STR} {Y}. {M}. {D}"
+    # title과 contents를 모두 합쳐서 날짜 검색
+    title_str = str(post_obj.get("title") or "")
+    contents_str = str(post_obj.get("contents") or "")
+    text = f"{title_str} {contents_str}".strip()
+
+    # 모든 타임스탬프 필드(created_at, published_at, updated_at 등) 확인
+    for k, v in post_obj.items():
+        if isinstance(v, (int, float)) and v > 1000000000:
+            try:
+                dt = datetime.fromtimestamp(v / 1000.0 if v > 1e11 else v, KST)
+                if dt.strftime("%Y-%m-%d") == TODAY_STR:
+                    text += f" {TODAY_STR} {Y}. {M}. {D}"
+                    break
+            except Exception:
+                pass
+
     urls = []
     for m in post_obj.get("media", []):
         if isinstance(m, dict):
@@ -51,10 +61,12 @@ def find_latest_non_pinned_post(obj):
     if isinstance(obj, dict):
         if "items" in obj and isinstance(obj["items"], list) and len(obj["items"]) > 0:
             for item in obj["items"]:
-                if isinstance(item, dict) and not item.get("pinned", False):
-                    txt, urls = extract_post_info(item)
-                    if urls or txt:
-                        return txt, urls
+                if isinstance(item, dict):
+                    is_pinned = item.get("pinned") or item.get("is_pinned") or item.get("fixed")
+                    if not is_pinned:
+                        txt, urls = extract_post_info(item)
+                        if urls or txt:
+                            return txt, urls
             return extract_post_info(obj["items"][0])
         for v in obj.values():
             res = find_latest_non_pinned_post(v)
@@ -125,7 +137,7 @@ def fetch_channel_images(page, name, url):
             }
 
             let cardText = '';
-            document.querySelectorAll('div, p, span, strong, time').forEach(el => {
+            document.querySelectorAll('div, p, span, strong, time, h1, h2, h3, h4').forEach(el => {
                 const r = el.getBoundingClientRect();
                 if (r.top > 240 && r.top < firstTop + 350) {
                     cardText += ' ' + (el.innerText || '');
