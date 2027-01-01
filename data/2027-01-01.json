@@ -4,5 +4,12 @@
     "lunch": "사골떡만두국\n갈비양념불고기\n한식잡채\n유채나물겉절이\n고추마늘장아찌\n포기김치\n양배추샐러드/이탈리안드레싱\n사계절식혜\n과일/요구르트",
     "dinner": "저녁은 쉽니다!",
     "updated_at": "08:49"
+  },
+  "foodwell": {
+    "type": "image",
+    "images": [
+      "https://k.kakaocdn.net/dn/uXFvA/dJMcaifaAhv/k7YWh5RUqUkTjxksrEGuuK/img_l.jpg"
+    ],
+    "updated_at": "16:26"
   }
 }
